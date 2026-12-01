@@ -60,8 +60,26 @@ which proves the token, the zone and the permission without removing anything.
 | `entry.publish`, `entry.unpublish`, `entry.delete` | `api::` types **with** draft & publish | frontend cache, then the hostnames |
 | `entry.create`, `entry.update`, `entry.delete` | `api::` types **without** draft & publish | frontend cache, then the hostnames |
 | `media.update`, `media.delete` | Media library | the same, plus the file URL and its format URLs |
+| `cloudflare-purge.content-changed` | Another plugin whose output reaches pages (below) | frontend cache, then the hostnames |
 
 Saving a draft does not purge anything. Plugin and admin content types are ignored.
+
+### Requests from other plugins
+
+A plugin whose data reaches rendered pages outside `api::` content types asks for a purge by
+emitting an event; this plugin does not need to know it:
+
+```ts
+await strapi.eventHub.emit('cloudflare-purge.content-changed', {
+  source: 'sequences-video-kit', // shown in the log as <source>:<reason>
+  reason: 'sequence.publish',
+  slug: 'about',
+});
+```
+
+It is purged like a content entry change: gated by **Purge automatically** and **Content entries**,
+debounced, retried. Without this plugin installed the emit does nothing. `strapi-sequences-video-kit`
+uses it when a sequence changes.
 
 A relative media URL (local upload provider) is resolved against `url` in `config/server`; without
 an absolute `url` it is skipped.

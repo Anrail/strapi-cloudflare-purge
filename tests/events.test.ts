@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mediaUrls, shouldPurgeEntry } from '../server/src/purge/events';
+import { contentChangedLabel, mediaUrls, shouldPurgeEntry } from '../server/src/purge/events';
 
 describe('shouldPurgeEntry', () => {
   it.each([
@@ -52,5 +52,19 @@ describe('mediaUrls', () => {
   it('tolerates missing data', () => {
     expect(mediaUrls(undefined, null)).toEqual([]);
     expect(mediaUrls({ url: null, formats: { thumb: {} } }, null)).toEqual([]);
+  });
+});
+
+describe('contentChangedLabel', () => {
+  it('names the source and the reason of a request', () => {
+    expect(contentChangedLabel({ source: 'sequences-video-kit', reason: 'sequence.publish' })).toBe(
+      'sequences-video-kit:sequence.publish'
+    );
+    expect(contentChangedLabel({ source: 'sequences-video-kit' })).toBe('sequences-video-kit');
+  });
+
+  it('falls back to the event name without a source', () => {
+    expect(contentChangedLabel(undefined)).toBe('cloudflare-purge.content-changed');
+    expect(contentChangedLabel({ reason: 'x' })).toBe('cloudflare-purge.content-changed');
   });
 });

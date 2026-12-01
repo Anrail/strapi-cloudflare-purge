@@ -1,5 +1,14 @@
 export const ENTRY_EVENTS = ['entry.create', 'entry.update', 'entry.delete', 'entry.publish', 'entry.unpublish'] as const;
 export const MEDIA_EVENTS = ['media.update', 'media.delete'] as const;
+/** Public request of another plugin whose output reached pages (D20): purged as content. */
+export const CONTENT_CHANGED_EVENT = 'cloudflare-purge.content-changed';
+
+/** The log label of a content-changed request: `<source>:<reason>`, or the event name. */
+export const contentChangedLabel = (payload: unknown): string => {
+  const { source, reason } = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  if (typeof source !== 'string' || source === '') return CONTENT_CHANGED_EVENT;
+  return typeof reason === 'string' && reason !== '' ? `${source}:${reason}` : source;
+};
 
 // With draft & publish, `entry.create` / `entry.update` fire on every draft save.
 const WITH_DRAFT_AND_PUBLISH = new Set<string>(['entry.publish', 'entry.unpublish', 'entry.delete']);

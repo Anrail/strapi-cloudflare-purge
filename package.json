@@ -1,6 +1,6 @@
 {
   "name": "strapi-cloudflare-purge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Purges the frontend cache and then the Cloudflare cache when Strapi content changes",
   "keywords": [
     "strapi",

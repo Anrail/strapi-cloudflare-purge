@@ -49,7 +49,16 @@ describe('purge service', () => {
   it('subscribes to the entry and media events', async () => {
     const { strapi } = await setup();
     expect(strapi.eventHub.on.mock.calls.map((c: any[]) => c[0]).sort()).toEqual(
-      ['entry.create', 'entry.delete', 'entry.publish', 'entry.unpublish', 'entry.update', 'media.delete', 'media.update'].sort()
+      [
+        'cloudflare-purge.content-changed',
+        'entry.create',
+        'entry.delete',
+        'entry.publish',
+        'entry.unpublish',
+        'entry.update',
+        'media.delete',
+        'media.update',
+      ].sort()
     );
   });
 
@@ -82,6 +91,28 @@ describe('purge service', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(calls.map((c) => Object.keys(c.body)[0])).toEqual([undefined, 'hosts', 'files']);
     expect(calls[2].body.files).toEqual(['https://cdn.hilight.design/a.jpg', 'https://cdn.hilight.design/small_a.jpg']);
+  });
+
+  it('a content-changed request of another plugin purges content and names its source', async () => {
+    const { emit, calls, services } = await setup();
+    await emit('cloudflare-purge.content-changed', { source: 'sequences-video-kit', reason: 'sequence.publish', slug: 'about' });
+    await emit('cloudflare-purge.content-changed', { source: 'sequences-video-kit', reason: 'sequence.publish', slug: 'home' });
+    expect(calls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls.map((c) => c.url)).toEqual(['https://hilight.design/purge', `https://cf.test/zones/${ZONE}/purge_cache`]);
+    expect(calls[1].body).toEqual({ hosts: ['hilight.design'] });
+    expect((services.runs as any).create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: expect.objectContaining({ events: { 'sequences-video-kit:sequence.publish': 2 } }),
+      })
+    );
+  });
+
+  it('a content-changed request follows the content entries switch', async () => {
+    const noEntries = await setup({ events: { entries: false, media: true } });
+    await noEntries.emit('cloudflare-purge.content-changed', { source: 'x' });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(noEntries.calls).toHaveLength(0);
   });
 
   it('respects enabled and the per-group switches', async () => {

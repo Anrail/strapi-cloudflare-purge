@@ -3,7 +3,14 @@ import type { Core } from '@strapi/strapi';
 import { CONFIG_UID, type PluginConfig } from '../config';
 import { PLUGIN_ID } from '../constants';
 import { emptyBatch, manualBatch, type Batch } from '../purge/batch';
-import { ENTRY_EVENTS, MEDIA_EVENTS, mediaUrls, shouldPurgeEntry } from '../purge/events';
+import {
+  CONTENT_CHANGED_EVENT,
+  contentChangedLabel,
+  ENTRY_EVENTS,
+  MEDIA_EVENTS,
+  mediaUrls,
+  shouldPurgeEntry,
+} from '../purge/events';
 import { executeBatch, failedOutcome, type Outcome } from '../purge/execute';
 import { cloudflarePurge, type HttpDeps } from '../purge/http';
 import { createQueue, type Queue, type RunResult } from '../purge/queue';
@@ -72,10 +79,20 @@ export const purge = ({ strapi }: { strapi: Core.Strapi }) => {
       );
     });
 
+  const onContentChanged = guarded(CONTENT_CHANGED_EVENT, async (payload) => {
+    const stored = await settings().get();
+    if (!stored.enabled || !stored.events.entries) return;
+    getQueue().enqueue(
+      { ...emptyBatch(), content: true, events: { [contentChangedLabel(payload)]: 1 } },
+      stored.debounceSeconds * 1000
+    );
+  });
+
   return {
     subscribe(): void {
       for (const event of ENTRY_EVENTS) unsubscribers.push(strapi.eventHub.on(event, onEntry(event)));
       for (const event of MEDIA_EVENTS) unsubscribers.push(strapi.eventHub.on(event, onMedia(event)));
+      unsubscribers.push(strapi.eventHub.on(CONTENT_CHANGED_EVENT, onContentChanged));
     },
 
     stop(): void {
